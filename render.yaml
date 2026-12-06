@@ -1,0 +1,112 @@
+# Render Blueprint — API + Postgres + Redis (Key Value)
+# Deploy: push this file, then `render ea blueprints create` (or Dashboard → New → Blueprint)
+#
+# Uses paid starter tiers (credits cover them; avoids free-tier spin-down).
+
+services:
+  - type: web
+    name: ticket-api
+    runtime: docker
+    plan: 0.5c-512mb
+    region: oregon
+    branch: main
+    rootDir: backend
+    dockerfilePath: ./deploy/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    # Migrate + seed demo accounts before each deploy
+    dockerCommand: "./deploy/review-entrypoint.sh"
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.django.production
+      - key: DJANGO_ENVIRONMENT
+        value: production
+      - key: DJANGO_DEBUG
+        value: "false"
+      - key: DJANGO_AUTH_REQUIRED
+        value: "true"
+      - key: DJANGO_PERMISSIONS_ENABLED
+        value: "true"
+      - key: DJANGO_ALLOWED_HOSTS
+        value: ".onrender.com"
+      - key: DJANGO_APP_DOMAIN
+        value: ticket-api.onrender.com
+      - key: DJANGO_APP_PORT
+        value: "443"
+      - key: DJANGO_CSRF_COOKIE_SECURE
+        value: "true"
+      - key: DJANGO_SESSION_COOKIE_SECURE
+        value: "true"
+      - key: DJANGO_CSRF_TRUSTED_ORIGINS
+        value: "https://ticket-api.onrender.com"
+      # Update after Vercel deploy (or leave localhost for API-only smoke tests)
+      - key: DJANGO_FRONTEND_URL
+        value: http://localhost:3000
+      - key: DJANGO_CORS_ENABLED
+        value: "true"
+      - key: DJANGO_CORS_ALLOW_ALL
+        value: "false"
+      - key: DJANGO_CORS_ALLOW_CREDENTIALS
+        value: "true"
+      - key: DJANGO_CORS_ORIGIN_WHITELIST
+        value: http://localhost:3000
+      - key: DJANGO_RATE_LIMIT_ENABLED
+        value: "true"
+      - key: DJANGO_CACHE_ENABLED
+        value: "true"
+      - key: DJANGO_DB_SSLMODE
+        value: require
+      - key: DJANGO_DB_CONN_MAX_AGE
+        value: "60"
+      - key: DJANGO_DB_CONN_HEALTH_CHECKS
+        value: "true"
+      - key: COLLECT_STATIC
+        value: "1"
+      - key: GUNICORN_WORKERS
+        value: "2"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_DB_NAME
+        fromDatabase:
+          name: ticket-db
+          property: database
+      - key: DJANGO_DB_USER
+        fromDatabase:
+          name: ticket-db
+          property: user
+      - key: DJANGO_DB_PASSWORD
+        fromDatabase:
+          name: ticket-db
+          property: password
+      - key: DJANGO_DB_HOST
+        fromDatabase:
+          name: ticket-db
+          property: host
+      - key: DJANGO_DB_PORT
+        fromDatabase:
+          name: ticket-db
+          property: port
+      - key: DJANGO_CACHE_REDIS_URL
+        fromService:
+          name: ticket-redis
+          type: keyvalue
+          property: connectionString
+
+  - type: keyvalue
+    name: ticket-redis
+    plan: 256mb
+    region: oregon
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: [] # private network only
+
+databases:
+  - name: ticket-db
+    plan: 0.1c-256mb
+    region: oregon
+    postgresMajorVersion: "16"
+    databaseName: ticket_sales
+    user: ticket_app
+    ipAllowList: [] # private network only
