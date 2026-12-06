@@ -281,7 +281,9 @@ def _ensure_events(*, organizer_user: User) -> tuple[list[Event], bool]:
     for spec in DEMO_EVENTS:
         existing = Event.objects.filter(title=spec["title"]).first()
         if existing is not None:
-            if not existing.cover_image:
+            # Render (and similar) wipe local media between deploys while the DB
+            # path remains — re-attach when the file is missing on disk.
+            if _cover_missing(existing):
                 _attach_cover(existing, spec["cover"])
                 created_anything = True
             events.append(existing)
@@ -333,6 +335,15 @@ def _ensure_events(*, organizer_user: User) -> tuple[list[Event], bool]:
         created_anything = True
 
     return events, created_anything
+
+
+def _cover_missing(event: Event) -> bool:
+    if not event.cover_image:
+        return True
+    try:
+        return not event.cover_image.storage.exists(event.cover_image.name)
+    except Exception:
+        return True
 
 
 def _attach_cover(event: Event, filename: str) -> None:
