@@ -1,0 +1,14 @@
+node_modules
+.next
+.git
+.husky
+.vscode
+.yarn/*
+!.yarn/releases
+coverage
+test-results
+playwright-report
+*.md
+.env
+.env.local
+.env*.local
